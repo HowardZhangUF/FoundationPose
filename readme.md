@@ -1,3 +1,73 @@
+**README: Note that this project is really big!** The Docker image, neural network weights, and datasets require tens of gigabytes of free storage space. Ensure your laptop has plenty of room before starting.
+
+It sounds like you want to get everything set up to "train" and run this model inside Docker.
+
+To clear up a quick misconception first: **You do not actually train the core FoundationPose model.** It is a "zero-shot" foundation model, meaning the main neural network is already fully trained to recognize novel objects.
+
+However, if you are doing the **model-free setup** (where you only have a few reference images of an object instead of a 3D CAD model), you do have to run a training script to generate a **Neural Object Field (NeRF)** for that specific object before you can track it.
+
+Here is the complete, step-by-step breakdown of your specs, the environment setup, and the exact commands to run that training process.
+
+## 1. Environment Specifications
+
+| Component | Recommendation | Details |
+|-----------|---------------|---------|
+| **Method** | Docker (Recommended) | Conda is marked as experimental by the authors. Docker is significantly safer because it pre-packages complex C++ dependencies like NVDiffRast and PyTorch3D. |
+| **Docker Image Name** | wenbowen123/foundationpose | This is the official image provided by the authors. |
+| **Local Container Name** | foundationpose | We will tag the downloaded image as this for easier typing. |
+
+## 2. Step-by-Step Setup and Entering Docker
+
+Since you are already inside the `~/FoundationPose/docker` directory on your laptop, here is how you launch and enter the environment.
+
+### Step 1: Pull and Tag the Docker Image
+If you haven't already, download the massive image from Docker Hub and tag it:
+```bash
+docker pull wenbowen123/foundationpose
+docker tag wenbowen123/foundationpose foundationpose
+```
+
+### Step 2: Launch the Container
+Run the author's script to spin up the container with your host network and GPU passed through:
+```bash
+bash run_container.sh
+```
+(Once you run this, your terminal prompt will change. You are now "inside" the Docker container).
+
+### Step 3: Build the C++ Dependencies
+Inside the container, you must compile the custom extensions before running any Python code. Run:
+```bash
+bash build_all.sh
+```
+
+### Step 4: Re-entering the Container Later
+If you close your terminal and need to get back inside the running container later (without rebuilding everything), use this command from your standard laptop terminal:
+```bash
+docker exec -it foundationpose bash
+```
+
+## 3. The "Training" Procedure (Model-Free Setup)
+
+Once you are inside the Docker container and the extensions are built, you can "train" the Neural Object Field for your specific object using Python.
+
+You need a directory containing your reference RGB-D images (e.g., ref_views).
+
+### The Training Command:
+```bash
+python bundlesdf/run_nerf.py --ref_view_dir /path/to/your/reference_images --dataset ycbv
+```
+
+- `--ref_view_dir`: Replace `/path/to/your/reference_images` with the actual path to the folder containing your object's reference views.
+- `--dataset`: Set this to `ycbv`, `linemod`, or a custom name depending on how your data is formatted.
+
+### Running the Tracking:
+Once the NeRF training finishes, you use the newly generated representation to track the object in a video using the main tracking script:
+```bash
+python run_ycb_video.py --ycbv_dir /path/to/your/video_dataset --use_reconstructed_mesh 1 --ref_view_dir /path/to/your/reference_images
+```
+
+---
+
 # FoundationPose: Unified 6D Pose Estimation and Tracking of Novel Objects
 [[Paper]](https://arxiv.org/abs/2312.08344) [[Website]](https://nvlabs.github.io/FoundationPose/)
 
